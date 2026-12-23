@@ -1,0 +1,52 @@
+{% component plandalf.buy(link="", label="Buy now", frame="modal", size="", timer="", align="left", css="plandalf-button", mode="") -%}
+{{ <plandalf.order link={link} label={label} frame={frame} size={size} timer={timer} align={align} css={css} mode={mode} /> }}
+{%- endcomponent %}
+
+{% component plandalf.checkout(link="", mode="") -%}
+{{ <plandalf.order link={link} mode={mode} inline={true} /> }}
+{%- endcomponent %}
+
+{% component plandalf.order(@config, link, mode, inline=false, label="", frame="", size="", timer="", align="", css="") -%}
+{% set slug = link %}
+{% if link is starting_with(pat="https://") or link is starting_with(pat="http://") %}
+    {% set slug = link | regex_replace(pattern=`^https?://[^/?#\\s\\\\]+/([^?#\\s\\\\]*/)?([a-zA-Z0-9_-]+)/?([?#][^\\s]*)?$`, rep="$2") %}
+{% endif %}
+{% if not slug or slug | regex_replace(pattern="^[a-zA-Z0-9_-]+$", rep="") %}
+    {{ throw(message="Enter a Checkout link or slug") }}
+{% endif %}
+{% set chosen = mode or config.extra.plandalf?.mode or "live" %}
+{% if chosen not in ["live","test"] %}{{ throw(message="Invalid Checkout mode") }}{% endif %}
+{% if inline -%}
+<div data-plandalf-mount="{{ slug }}" data-plandalf-mode="{{ chosen }}" style="margin:1em 0; isolation: isolate; width: 100%"></div>
+{%- else %}
+{% if not label | trim or not css | trim or frame not in ["modal","slideout","bottom","fullscreen"] or size not in ["","standard","compact","wide","fullscreen"] or align not in ["left","center","right"] %}
+    {{ throw(message="Invalid Buy button options") }}
+{% endif %}
+{% if timer and timer | regex_replace(pattern="^[a-zA-Z0-9_-]+$", rep="") %}
+    {{ throw(message="Invalid Timer slug") }}
+{% endif -%}
+<div style="margin:1em 0; text-align:{{ align }}"><button type="button" class="{{ css | escape_html }}" style="float:none;width:auto;background:#12645d;color:white;padding:.7em 1.3em;border:0;border-radius:8px;font:inherit;cursor:pointer" data-plandalf-present="{{ slug }}" data-plandalf-mode="{{ chosen }}" data-plandalf-frame="{{ frame }}"{% if size %} data-plandalf-size="{{ size }}"{% endif %}{% if timer %} data-plandalf-apply-promo="{{ timer }}"{% endif %}>{{ label | escape_html }}</button></div>
+{%- endif %}
+{%- endcomponent %}
+
+{% component plandalf.timer(slug="", frame="inline") -%}
+{% if not slug or slug | regex_replace(pattern="^[a-zA-Z0-9_-]+$", rep="") or frame not in ["inline","bar","banner"] %}
+    {{ throw(message="Invalid Timer slug or frame") }}
+{% endif -%}
+<div data-plandalf-promo="{{ slug }}" data-plandalf-frame="{{ frame }}"></div>
+{%- endcomponent %}
+
+{% component plandalf.sdk(@config, @page=none, @section=none, content="") -%}
+{% set host = config.extra.plandalf?.host | default(value="admin.plandalf.dev") | lower %}
+{% set every = config.extra.plandalf?.load_on_every_page | default(value=false) %}
+{% if host | length > 253 or not host or host | regex_replace(pattern=`^([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+plandalf\\.dev$`, rep="") %}
+    {{ throw(message="Invalid Plandalf host") }}
+{% endif %}
+{% if every is not bool or config.extra.plandalf?.mode | default(value="live") not in ["live","test"] %}
+    {{ throw(message="Invalid Plandalf settings") }}
+{% endif %}
+{% set html = content or page?.content or section?.content or "" %}
+{% if every or 'data-plandalf-present="' in html or 'data-plandalf-mount="' in html or 'data-plandalf-promo="' in html -%}
+<script async src="https://{{ host }}/js/plandalf-sdk.js"></script>
+{%- endif %}
+{%- endcomponent %}
